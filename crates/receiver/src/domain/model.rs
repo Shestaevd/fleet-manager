@@ -1,6 +1,6 @@
 use crate::domain::config::ServerConfig;
 use crate::service::agent_store::AgentStoreService;
-use fleet_crypto::{Secret, generate_secure_token};
+use fleet_crypto::{Secret, TOKEN_HASH_BYTE_SIZE, generate_secure_token};
 use std::time::Duration;
 use time::OffsetDateTime;
 use fleet_model::{AgentId, FileMeta, MacAddress, Telemetry};
@@ -99,11 +99,14 @@ impl SessionToken {
 
 impl User {
     /// Replaces the session token with a new random one that is active for `lifetime` from now, and returns it.
-    /// It is only in memory until it is written with `write_session_token`.
+    /// The token is `TOKEN_HASH_BYTE_SIZE` bytes so that it fits the header of a `Package`. It is only in memory
+    /// until it is written with `write_session_token`.
     pub fn refresh_session_token(&mut self, lifetime: Duration) -> &SessionToken {
+        let mut token: Vec<u8> = generate_secure_token();
+        token.truncate(TOKEN_HASH_BYTE_SIZE);
         self.session_token.insert(SessionToken {
             expires_at: OffsetDateTime::now_utc() + lifetime,
-            token: Secret { content: generate_secure_token() },
+            token: Secret { content: token },
         })
     }
 }

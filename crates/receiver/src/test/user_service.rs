@@ -35,7 +35,7 @@ async fn a_user_is_added_hashed_and_authenticated_with_a_session_token() {
 
     let token = users.authenticate("alice", &secret("hunter2")).await.unwrap();
     assert!(store.join("alice").join("session_token").exists());
-    assert_eq!(token.token.content.len(), fleet_crypto::TOKEN_BYTE_SIZE);
+    assert_eq!(token.token.content.len(), fleet_crypto::TOKEN_HASH_BYTE_SIZE);
 
     let _ = std::fs::remove_dir_all(&store);
 }
@@ -46,13 +46,13 @@ async fn a_token_is_validated_once_and_replaced_by_a_new_one() {
     users.add_user("bob", &secret("pw")).await.unwrap();
     let first = users.authenticate("bob", &secret("pw")).await.unwrap();
 
-    assert!(matches!(users.validate_token("bob", &secret("guess")).await, Err(UserStoreError::InvalidToken)));
-    assert!(matches!(users.validate_token("nobody", &first.token).await, Err(UserStoreError::InvalidToken)));
+    assert!(matches!(users.authenticate_token("bob", &secret("guess")).await, Err(UserStoreError::InvalidToken)));
+    assert!(matches!(users.authenticate_token("nobody", &first.token).await, Err(UserStoreError::InvalidToken)));
 
-    let second = users.validate_token("bob", &first.token).await.unwrap();
+    let second = users.authenticate_token("bob", &first.token).await.unwrap();
     assert_ne!(second.token, first.token);
-    assert!(matches!(users.validate_token("bob", &first.token).await, Err(UserStoreError::InvalidToken)));
-    users.validate_token("bob", &second.token).await.unwrap();
+    assert!(matches!(users.authenticate_token("bob", &first.token).await, Err(UserStoreError::InvalidToken)));
+    users.authenticate_token("bob", &second.token).await.unwrap();
 
     let _ = std::fs::remove_dir_all(&store);
 }
@@ -63,13 +63,13 @@ async fn an_expired_token_is_refused_and_a_token_survives_a_restart() {
     users.add_user("carol", &secret("pw")).await.unwrap();
     let token = users.authenticate("carol", &secret("pw")).await.unwrap();
     tokio::time::sleep(Duration::from_millis(20)).await;
-    assert!(matches!(users.validate_token("carol", &token.token).await, Err(UserStoreError::InvalidToken)));
+    assert!(matches!(users.authenticate_token("carol", &token.token).await, Err(UserStoreError::InvalidToken)));
 
     let config: UserConfig = UserConfig { cached_user_num: 4, refresh_token_lifetime: Duration::from_secs(3600) };
     let mut users: UserStoreService = UserStoreService::with_store(config.clone(), store.clone()).unwrap();
     let token = users.authenticate("carol", &secret("pw")).await.unwrap();
     let mut restarted: UserStoreService = UserStoreService::with_store(config, store.clone()).unwrap();
-    restarted.validate_token("carol", &token.token).await.unwrap();
+    restarted.authenticate_token("carol", &token.token).await.unwrap();
 
     let _ = std::fs::remove_dir_all(&store);
 }
@@ -83,10 +83,10 @@ async fn the_cache_holds_at_most_the_configured_number_of_users_and_removing_a_u
     for login in ["u1", "u2", "u3"] {
         users.authenticate(login, &secret("pw")).await.unwrap();
     }
-    assert_eq!(users.cached(), 2);
+    assert_eq!(users.len(), 2);
 
     users.remove_user("u3").await.unwrap();
-    assert_eq!(users.cached(), 1);
+    assert_eq!(users.len(), 1);
     assert!(!store.join("u3").exists());
     assert!(matches!(users.authenticate("u3", &secret("pw")).await, Err(UserStoreError::NoSuchUser)));
     users.remove_user("u3").await.unwrap();

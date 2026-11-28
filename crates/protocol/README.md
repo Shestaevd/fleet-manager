@@ -3,7 +3,7 @@
 Wire protocol shared by the agent, the receiver and the client. The two links have separate message type maps:
 
 - `agent_receiver`: between an agent and the receiver
-- `receiver_client`: between the receiver and an operator client (placeholder for now)
+- `client_receiver`: between an operator client and the receiver
 
 ## Two kinds of packets
 
@@ -60,5 +60,15 @@ later ban it by MAC as well as by id.
 | `0xD2` | `RegistrationVerified`: the request id of the `Registered` message it answers | receiver to agent | `UnverifiedPackage` |
 | `0xF0` | `MoveWindow`, not implemented | receiver to agent | |
 
-Messages the receiver sends implement `ReceiverAgentPackage` (a `request_id`). Messages an agent sends implement
+Messages the receiver sends to agents implement `ReceiverAgentPackage` (a `request_id`). Messages an agent sends implement
 `AgentReceiverPackage` (`agent_id`, `package_id` and `mac_address`). `0x00` is never a valid message type.
+
+## Message types (`client_receiver`)
+
+| Byte | Message | Direction | Packet kind |
+|---|---|---|---|
+| `0xA0` | `AuthPassword`: login, password and package id; logs in with a password | client to receiver | `UnverifiedPackage` |
+| `0xA1` | `AuthToken`: login and package id; the session token is in the header and is `TOKEN_HASH_BYTE_SIZE` bytes | client to receiver | `Package` |
+
+Messages a client sends implement `ClientReceiverPackage` (`login`, `package_id`). The receiver's replies are not
+defined yet; `ReceiverClientPackage` (`request_id`) is the trait they will implement.

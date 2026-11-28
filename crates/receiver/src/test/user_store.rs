@@ -56,7 +56,7 @@ async fn a_session_token_is_refreshed_written_as_date_colon_token_and_read_back(
     assert!(read_user_from(store.clone(), "bob").await.unwrap().unwrap().session_token.is_none());
 
     let first = user.refresh_session_token(Duration::from_secs(3600)).clone();
-    assert_eq!(first.token.content.len(), fleet_crypto::TOKEN_BYTE_SIZE);
+    assert_eq!(first.token.content.len(), fleet_crypto::TOKEN_HASH_BYTE_SIZE);
     assert!(first.is_active(OffsetDateTime::now_utc()));
     assert!(!first.is_active(first.expires_at));
     assert_ne!(user.refresh_session_token(Duration::from_secs(3600)).token, first.token);

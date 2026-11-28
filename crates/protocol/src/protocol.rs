@@ -1,13 +1,13 @@
 use crate::domain::error::{ParseError, ProtocolError};
 use fleet_crypto::{Secret, TOKEN_HASH_BYTE_SIZE, validate_token_hash};
 
-// Packets carrying a token hash (agent to receiver, after registration):
+// Packets carrying a token hash:
 // [ 4 bytes length ][ 1 byte message type ][ token hash: TOKEN_HASH_BYTE_SIZE ][ payload ]
 //
-// Packets without a token (registration, and everything the receiver sends):
+// Packets without a token:
 // [ 4 bytes length ][ 1 byte message type ][ payload ]
 //
-// The length counts everything after it. The agent's MAC address is a field of its messages, not part of the header.
+// The length counts everything after it.
 
 const LENGTH_BYTES: usize = 4;
 pub const MAX_PACKET_SIZE: usize = 64 * 1024;
